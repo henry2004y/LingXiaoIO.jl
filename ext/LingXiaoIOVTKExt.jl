@@ -1,0 +1,24 @@
+module LingXiaoIOVTKExt
+
+using LingXiaoIO: LingXiaoIO
+using WriteVTK: WriteVTK
+
+function _write_vtk_rectilinear(
+        prefix::AbstractString,
+        coords::Tuple{Vararg{AbstractVector}},
+        fields::AbstractVector{<:Pair{<:AbstractString, <:AbstractArray}};
+        time::Union{Nothing, Real} = nothing,
+    )
+    mkpath(dirname(abspath(String(prefix))))
+    outfiles = WriteVTK.vtk_grid(String(prefix), coords...) do vtk
+        for (name, arr) in fields
+            vtk[String(name)] = arr
+        end
+        if time !== nothing
+            vtk["time"] = Float64(time)
+        end
+    end
+    return outfiles
+end
+
+end # module LingXiaoIOVTKExt
