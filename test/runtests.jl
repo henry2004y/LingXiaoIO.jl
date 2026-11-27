@@ -159,4 +159,16 @@ end
             was_init || AMReX.amrex_finalize()
         end
     end
+
+    @testset "Crustal Spherical-Harmonic Coefficient Reader" begin
+        mktempdir() do dir
+            p = joinpath(dir, "crustal.txt")
+            write(p, "header 1\nheader 2\nheader 3\n1 0 12.5\n1 1 -3.2\n1 -1 4.4\n2 0 1.1\n2 1 0.5\n2 -1 -0.6\n2 2 2.2\n2 -2 3.3\n")
+            C, D = read_crustal_coefficients(p, 3)
+            @test size(C) == (3, 3) && size(D) == (3, 3)
+            @test C[2, 1] ≈ 12.5
+            @test C[2, 2] ≈ -3.2 && D[2, 2] ≈ 4.4
+            @test C[3, 1] ≈ 1.1 && C[3, 3] ≈ 2.2 && D[3, 3] ≈ 3.3
+        end
+    end
 end

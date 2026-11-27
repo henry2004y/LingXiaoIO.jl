@@ -13,11 +13,13 @@ using Printf: @sprintf, @printf
 include("schedule.jl")
 include("callbacks.jl")
 include("swmf_out.jl")
+include("crustal.jl")
 
 export EventSchedule, should_trigger!
 export SummaryCallback, VTKCallback, CheckpointCallback, PlotfileCallback, CallbackSet
 export initialize_callbacks!, run_callbacks!, finalize_callbacks!
 export write_swmf_out
+export read_crustal_coefficients
 export save_checkpoint, load_checkpoint
 export write_vtk_rectilinear, read_vtk_rectilinear
 export mpi_reduce_swmf_arrays!
