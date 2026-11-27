@@ -12,7 +12,6 @@ function _write_amrex_plotfile(
         step::Integer = 0,
         ref_ratios::AbstractVector{<:Integer} = Int[],
     )
-    mkpath(Base.dirname(abspath(String(outdir))))
     return AMReX.write_plotfile(
         String(outdir),
         mf,
@@ -32,7 +31,6 @@ function _write_amrex_plotfile(
         step::Integer = 0,
         ref_ratios::AbstractVector{<:Integer} = Int[],
     )
-    mkpath(Base.dirname(abspath(String(outdir))))
     rr = isempty(ref_ratios) ? (2, 2, 2) :
         [(Int(r), Int(r), Int(r)) for r in ref_ratios]
     return AMReX.write_plotfile(
