@@ -3,13 +3,15 @@ module LingXiaoIOMPIExt
 using LingXiaoIO: LingXiaoIO
 using MPI: MPI
 
-function _mpi_reduce_swmf_arrays!(
-        data_arrays::AbstractVector{<:AbstractArray{T}};
+function LingXiaoIO.mpi_reduce_swmf_arrays!(
+        data_arrays::AbstractVector{<:AbstractArray};
         root::Integer = 0,
-        comm::MPI.Comm = MPI.COMM_WORLD,
-    ) where {T}
+        comm::Union{Nothing, MPI.Comm} = nothing,
+    )
+    c = comm === nothing ? MPI.COMM_WORLD : comm
+    r = Int(root)
     for arr in data_arrays
-        MPI.Reduce!(arr, +, comm; root = Int(root))
+        MPI.Reduce!(arr, +, c; root = r)
     end
     return data_arrays
 end

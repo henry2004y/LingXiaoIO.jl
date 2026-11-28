@@ -8,7 +8,7 @@ module LingXiaoIO
 
 using LingXiaoBase: AbstractCallback, LingXiaoBase
 using PrecompileTools: @compile_workload, @setup_workload
-using Printf: @sprintf, @printf
+using Printf: Printf, Format, @printf
 
 include("schedule.jl")
 include("callbacks.jl")
@@ -29,10 +29,11 @@ export write_amrex_plotfile, write_amrex_swmf_out
     @compile_workload begin
         sched = EventSchedule(; dn = 5, dt = 0.5)
         _ = should_trigger!(sched, 5, 0.5)
-        _ = SummaryCallback(identity; schedule = EventSchedule(; dn = 10))
-        _ = VTKCallback(Returns(nothing); schedule = EventSchedule(; dt = 1.0))
-        _ = CheckpointCallback(Returns(nothing); schedule = EventSchedule(; dn = 100))
-        _ = PlotfileCallback(Returns(nothing); schedule = EventSchedule(; dn = 10))
+        cb_sum = SummaryCallback(identity; schedule = EventSchedule(; dn = 10))
+        cb_vtk = VTKCallback(Returns(nothing); schedule = EventSchedule(; dt = 1.0))
+        cb_ckpt = CheckpointCallback(Returns(nothing); schedule = EventSchedule(; dn = 100))
+        cb_plt = PlotfileCallback(Returns(nothing); schedule = EventSchedule(; dn = 10))
+        _ = CallbackSet(cb_sum, cb_vtk, cb_ckpt, cb_plt)
     end
 end
 

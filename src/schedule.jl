@@ -5,8 +5,8 @@ Cadence descriptor triggering output or diagnostic actions every `dn > 0` steps 
 every `dt > 0` time units.
 """
 mutable struct EventSchedule
-    dn::Int
-    dt::Float64
+    const dn::Int
+    const dt::Float64
     t_next::Float64
 end
 
@@ -22,23 +22,38 @@ end
 Return `true` if `sched` fires at `(step, time)` (or if `force == true`), advancing
 `sched.t_next` when triggered by simulation time `dt > 0`.
 """
-function should_trigger!(
+@inline function should_trigger!(
         sched::EventSchedule,
         step::Integer,
         time::Real;
         force::Bool = false,
     )
-    triggered = force
-    if !triggered && sched.dn > 0 && step >= 0 && (step % sched.dn == 0)
-        triggered = true
-    end
+    dn = sched.dn
+    dt = sched.dt
+    tol = 1.0e-12 * dt
     t = Float64(time)
-    if sched.dt > 0 && t + 1.0e-12 * sched.dt >= sched.t_next
+
+    triggered = force
+    if !triggered && dn > 0 && step >= 0 && (step % dn == 0)
         triggered = true
     end
-    if triggered && sched.dt > 0
-        while sched.t_next <= t + 1.0e-12 * sched.dt
-            sched.t_next += sched.dt
+    if dt > 0 && t + tol >= sched.t_next
+        triggered = true
+    end
+    if triggered && dt > 0 && sched.t_next <= t + tol
+        sched.t_next += dt
+        if sched.t_next <= t + tol
+            if isfinite(t)
+                q = (t + tol - sched.t_next) / dt
+                if q < 9.0e18
+                    k = floor(Int, q) + 1
+                    sched.t_next += k * dt
+                else
+                    sched.t_next = t + dt
+                end
+            else
+                sched.t_next = t
+            end
         end
     end
     return triggered

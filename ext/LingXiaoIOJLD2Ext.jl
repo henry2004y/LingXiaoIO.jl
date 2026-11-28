@@ -3,22 +3,30 @@ module LingXiaoIOJLD2Ext
 using JLD2: JLD2
 using LingXiaoIO: LingXiaoIO
 
-function _save_checkpoint(filepath::AbstractString, data::AbstractDict{<:AbstractString})
-    mkpath(dirname(abspath(String(filepath))))
-    JLD2.jldopen(String(filepath), "w") do file
+function LingXiaoIO.save_checkpoint(filepath::AbstractString, data::AbstractDict{<:AbstractString})
+    fp = String(filepath)
+    mkpath(dirname(abspath(fp)))
+    JLD2.jldopen(fp, "w") do file
         for (k, v) in data
             file[String(k)] = v
         end
     end
-    return String(filepath)
+    return fp
 end
 
-function _save_checkpoint(filepath::AbstractString, pairs::Pair...)
-    return _save_checkpoint(filepath, Dict(String(first(p)) => last(p) for p in pairs))
+function LingXiaoIO.save_checkpoint(filepath::AbstractString, pairs::Pair...)
+    fp = String(filepath)
+    mkpath(dirname(abspath(fp)))
+    JLD2.jldopen(fp, "w") do file
+        for p in pairs
+            file[String(first(p))] = last(p)
+        end
+    end
+    return fp
 end
 
-function _load_checkpoint(filepath::AbstractString)
-    return JLD2.load(String(filepath))
+function LingXiaoIO.load_checkpoint(filepath::AbstractString)
+    return JLD2.load(String(filepath))::Dict{String, Any}
 end
 
 end # module LingXiaoIOJLD2Ext

@@ -3,14 +3,15 @@ module LingXiaoIOVTKExt
 using LingXiaoIO: LingXiaoIO
 using WriteVTK: WriteVTK
 
-function _write_vtk_rectilinear(
+function LingXiaoIO.write_vtk_rectilinear(
         prefix::AbstractString,
         coords::Tuple{Vararg{AbstractVector}},
         fields::AbstractVector{<:Pair{<:AbstractString, <:AbstractArray}};
         time::Union{Nothing, Real} = nothing,
     )
-    mkpath(dirname(abspath(String(prefix))))
-    outfiles = WriteVTK.vtk_grid(String(prefix), coords...) do vtk
+    p = String(prefix)
+    mkpath(dirname(abspath(p)))
+    outfiles = WriteVTK.vtk_grid(p, coords...) do vtk
         for (name, arr) in fields
             vtk[String(name)] = arr
         end
