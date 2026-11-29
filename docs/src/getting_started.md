@@ -13,11 +13,10 @@
 
 ## Installation
 
-`LingXiaoIO.jl` requires Julia `1.11` or newer and depends on `LingXiaoBase`, which is distributed through `LingXiaoRegistry`:
+`LingXiaoIO.jl` requires Julia `1.11` or newer:
 
 ```julia
 using Pkg
-Pkg.Registry.add(RegistrySpec(url = "https://github.com/henry2004y/LingXiaoRegistry.git"))
 Pkg.add("LingXiaoIO")
 ```
 

@@ -26,11 +26,8 @@ Shared simulation output scheduling, zero-allocation diagnostic/output callbacks
 
 ## Installation
 
-Add `LingXiaoRegistry` (needed for `LingXiaoBase` and `LingXiaoIO`) and install `LingXiaoIO`:
-
 ```julia
 using Pkg
-Pkg.Registry.add(RegistrySpec(url = "https://github.com/henry2004y/LingXiaoRegistry.git"))
 Pkg.add("LingXiaoIO")
 ```
 

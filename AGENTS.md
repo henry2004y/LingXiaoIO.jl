@@ -1,7 +1,7 @@
 See [README.md](./README.md) for the overview of `LingXiaoIO.jl` (shared output scheduling, callbacks, SWMF/BATSRUS `.out` ASCII & binary writers, crustal spherical-harmonic reader, and optional `AMReX`/`JLD2`/`MPI`/`ReadVTK`/`WriteVTK` extensions).
 
 # Code, invariants, and commits
-- Format Julia code with [Runic.jl](https://github.com/fredrikekre/Runic.jl) (92-char limit; checked by [`.github/workflows/CI.yml`](./.github/workflows/CI.yml)).
+- Format Julia code with [Runic.jl](https://github.com/fredrikekre/Runic.jl) (92-char limit; checked by [`.github/workflows/Format.yml`](./.github/workflows/Format.yml)).
 - Avoid `Any` in function signatures, use an explicit `;` before keyword arguments in calls, and use explicit imports (`using Pkg: sym`) in `src/` (`ExplicitImports.jl` is enforced in [test/runtests.jl](./test/runtests.jl)).
 - Preserve `@inferred` type stability and `0 B` heap allocations on `should_trigger!` ([src/schedule.jl](./src/schedule.jl)) and non-triggering `run_callbacks!` / `CallbackSet` calls ([src/callbacks.jl](./src/callbacks.jl)).
 - Verify SWMF `.out` writers ([src/swmf_out.jl](./src/swmf_out.jl)) across 1D/2D/3D and `:ascii`, `:real4`, `:real8` (including `Batsrus.jl` round-trip via `verify_batsrus_out` and Fortran unformatted record markers).
