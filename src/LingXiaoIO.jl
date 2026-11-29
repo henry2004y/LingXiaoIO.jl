@@ -1,8 +1,10 @@
 """
     LingXiaoIO
 
-Simulation output scheduling, diagnostic/output callbacks, SWMF/BATSRUS `.out` ASCII &
-binary writers, and package extensions for `AMReX`, `JLD2`, `MPI`, `WriteVTK`, and `ReadVTK`.
+Shared simulation output scheduling, zero-allocation diagnostic/output callbacks,
+SWMF/BATSRUS `.out` ASCII & binary writers, BATSRUS `ModUserMars` crustal
+spherical-harmonic coefficient reader, and package extensions for `AMReX`, `JLD2`, `MPI`,
+`WriteVTK`, and `ReadVTK`.
 """
 module LingXiaoIO
 
@@ -14,6 +16,7 @@ include("schedule.jl")
 include("callbacks.jl")
 include("swmf_out.jl")
 include("crustal.jl")
+include("extensions.jl")
 
 export EventSchedule, should_trigger!
 export SummaryCallback, VTKCallback, CheckpointCallback, PlotfileCallback, CallbackSet

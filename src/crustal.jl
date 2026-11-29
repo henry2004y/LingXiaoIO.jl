@@ -35,7 +35,8 @@ Read crustal spherical-harmonic coefficients in the BATSRUS `ModUserMars` layout
 C++ FLEKS: three header lines, then for each degree `i = 1..n_max` one `n m value` triple
 for `g(i, 0)` followed by a `g`/`h` pair for every `m = 1..i`. The `h` rows may carry
 signed (negative) orders. Only degrees `1..n_max-1` are kept (matching `n = 0..n_max-1`
-evaluation). Returns `n_max × n_max` matrices indexed `[n+1, m+1]` in the file's units.
+evaluation). Returns `n_max × n_max` matrices `(C, D)` indexed `[n+1, m+1]` in the file's
+units, matching `MagnetostaticsCore.SphericalHarmonicField` and `LingXiaoPIC.CrustalField`.
 """
 function read_crustal_coefficients(path::AbstractString, n_max::Integer)
     n = Int(n_max)

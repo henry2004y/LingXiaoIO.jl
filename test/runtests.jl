@@ -15,6 +15,22 @@ struct DummySimIO <: LingXiaoBase.AbstractPlasmaSimulation
     units::Nothing
 end
 
+struct LifecycleRecorderCallback <: LingXiaoBase.AbstractCallback
+    events::Vector{Symbol}
+end
+
+function LingXiaoBase.initialize_callback!(cb::LifecycleRecorderCallback, _sim)
+    push!(cb.events, :init)
+    return nothing
+end
+
+function LingXiaoBase.finalize_callback!(cb::LifecycleRecorderCallback, _sim)
+    push!(cb.events, :finalize)
+    return nothing
+end
+
+(cb::LifecycleRecorderCallback)(_sim; force::Bool = false) = (push!(cb.events, :run); nothing)
+
 function _alloc_should_trigger(sched, step, t)
     return @allocated should_trigger!(sched, step, t)
 end
@@ -149,6 +165,19 @@ end
         _alloc_run_callbacks(cs, sim1)
         @test _alloc_run_callbacks(cs, sim1) == 0
         @test (@inferred cs(sim1)) === nothing
+
+        # Nested CallbackSet lifecycle propagation
+        events = Symbol[]
+        inner_cs = CallbackSet(LifecycleRecorderCallback(events))
+        outer_cs = CallbackSet(inner_cs)
+        @test @inferred(initialize_callbacks!(outer_cs, sim0)) === nothing
+        @test @inferred(run_callbacks!(outer_cs, sim0)) === nothing
+        @test @inferred(finalize_callbacks!(outer_cs, sim0)) === nothing
+        @test events == [:init, :run, :finalize]
+        empty!(events)
+        @test @inferred(LingXiaoBase.initialize_callback!(outer_cs, sim0)) === nothing
+        @test @inferred(LingXiaoBase.finalize_callback!(outer_cs, sim0)) === nothing
+        @test events == [:init, :finalize]
     end
 
     @testset "SWMF .out Round-Trip via Batsrus (1D/2D/3D ASCII, real4, real8)" begin

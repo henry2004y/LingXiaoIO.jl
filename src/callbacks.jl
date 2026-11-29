@@ -131,95 +131,38 @@ end
 
 @inline (cs::CallbackSet)(sim; force::Bool = false) = run_callbacks!(cs, sim; force = force)
 
+"""
+    initialize_callbacks!(cs::CallbackSet, sim)
+
+Invoke `LingXiaoBase.initialize_callback!(cb, sim)` on each callback in `cs` in tuple
+order before a time-stepping loop begins.
+"""
 @inline function initialize_callbacks!(cs::CallbackSet, sim)
     _initialize_callbacks!(cs.callbacks, sim)
     return nothing
 end
 
+"""
+    run_callbacks!(cs::CallbackSet, sim; force::Bool = false)
+
+Evaluate every callback in `cs` on `sim` in tuple order, triggering each callback whose
+schedule fires (or all callbacks when `force == true`).
+"""
 @inline function run_callbacks!(cs::CallbackSet, sim; force::Bool = false)
     _run_callbacks!(cs.callbacks, sim, force)
     return nothing
 end
 
+"""
+    finalize_callbacks!(cs::CallbackSet, sim)
+
+Invoke `LingXiaoBase.finalize_callback!(cb, sim)` on each callback in `cs` in tuple order
+after a time-stepping loop completes.
+"""
 @inline function finalize_callbacks!(cs::CallbackSet, sim)
     _finalize_callbacks!(cs.callbacks, sim)
     return nothing
 end
 
-"""
-    save_checkpoint(filepath, data)
-
-Save simulation state to `filepath` using `JLD2` via `LingXiaoIOJLD2Ext`.
-"""
-function save_checkpoint(args...; kwargs...)
-    Base.get_extension(@__MODULE__, :LingXiaoIOJLD2Ext) === nothing &&
-        error("JLD2 must be loaded (`using JLD2`) before calling `save_checkpoint`.")
-    throw(MethodError(save_checkpoint, args))
-end
-
-"""
-    load_checkpoint(filepath)
-
-Load a `JLD2` checkpoint dictionary from `filepath` via `LingXiaoIOJLD2Ext`.
-"""
-function load_checkpoint(args...; kwargs...)
-    Base.get_extension(@__MODULE__, :LingXiaoIOJLD2Ext) === nothing &&
-        error("JLD2 must be loaded (`using JLD2`) before calling `load_checkpoint`.")
-    throw(MethodError(load_checkpoint, args))
-end
-
-"""
-    write_vtk_rectilinear(prefix, coords, fields; time = nothing)
-
-Write a rectilinear VTK grid file via `WriteVTK` (`LingXiaoIOVTKExt`).
-"""
-function write_vtk_rectilinear(args...; kwargs...)
-    Base.get_extension(@__MODULE__, :LingXiaoIOVTKExt) === nothing &&
-        error("WriteVTK must be loaded (`using WriteVTK`) before calling `write_vtk_rectilinear`.")
-    throw(MethodError(write_vtk_rectilinear, args))
-end
-
-"""
-    read_vtk_rectilinear(filepath)
-
-Open a VTK file via `ReadVTK` (`LingXiaoIOReadVTKExt`).
-"""
-function read_vtk_rectilinear(args...; kwargs...)
-    Base.get_extension(@__MODULE__, :LingXiaoIOReadVTKExt) === nothing &&
-        error("ReadVTK must be loaded (`using ReadVTK`) before calling `read_vtk_rectilinear`.")
-    throw(MethodError(read_vtk_rectilinear, args))
-end
-
-"""
-    mpi_reduce_swmf_arrays!(data_arrays; root = 0, comm = nothing)
-
-Sum-reduce distributed field buffers to `root` using `MPI.Reduce!` via `LingXiaoIOMPIExt`.
-"""
-function mpi_reduce_swmf_arrays!(args...; kwargs...)
-    Base.get_extension(@__MODULE__, :LingXiaoIOMPIExt) === nothing &&
-        error("MPI must be loaded (`using MPI`) before calling `mpi_reduce_swmf_arrays!`.")
-    throw(MethodError(mpi_reduce_swmf_arrays!, args))
-end
-
-"""
-    write_amrex_plotfile(dirname, mf_or_mfs, geom_or_geoms; varnames, time = 0.0, step = 0, ref_ratios = Int[])
-
-Write a single-level or multi-level AMReX plotfile via `LingXiaoIOAMReXExt`.
-"""
-function write_amrex_plotfile(args...; kwargs...)
-    Base.get_extension(@__MODULE__, :LingXiaoIOAMReXExt) === nothing &&
-        error("AMReX must be loaded (`using AMReX`) before calling `write_amrex_plotfile`.")
-    throw(MethodError(write_amrex_plotfile, args))
-end
-
-"""
-    write_amrex_swmf_out(filepath, mf, geom, varnames; step = 0, time = 0.0, format = :ascii, headline = "LingXiaoIO AMReX output")
-
-Gather a distributed AMReX `MultiFab` across all MPI ranks with
-`AMReX.parallel_reduce_sum_real_vec!` and write a SWMF `.out` file on the I/O rank.
-"""
-function write_amrex_swmf_out(args...; kwargs...)
-    Base.get_extension(@__MODULE__, :LingXiaoIOAMReXExt) === nothing &&
-        error("AMReX must be loaded (`using AMReX`) before calling `write_amrex_swmf_out`.")
-    throw(MethodError(write_amrex_swmf_out, args))
-end
+@inline LingXiaoBase.initialize_callback!(cs::CallbackSet, sim) = initialize_callbacks!(cs, sim)
+@inline LingXiaoBase.finalize_callback!(cs::CallbackSet, sim) = finalize_callbacks!(cs, sim)
