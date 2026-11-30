@@ -331,8 +331,14 @@ function _write_swmf_binary_coords!(
     return nothing
 end
 
+@inline function _checked_int32_nbytes(nbytes::Int64, ctx::AbstractString)::Int32
+    0 <= nbytes <= Int64(typemax(Int32)) ||
+        throw(ArgumentError("$ctx record size ($nbytes bytes) exceeds 32-bit Fortran record limit"))
+    return Int32(nbytes)
+end
+
 function _write_swmf_binary_var!(io::IO, ::Type{T}, src::AbstractArray, ncells::Int, buf::Vector{T}) where {T}
-    nbytes = Int32(ncells * sizeof(T))
+    nbytes = _checked_int32_nbytes(Int64(ncells) * Int64(sizeof(T)), "SWMF variable")
     write(io, nbytes)
     if _is_contiguous_host(src, T)
         write(io, src)
@@ -396,11 +402,11 @@ function _write_swmf_binary(
         write(io, p_nbytes)
     end
 
-    _write_fortran_string_record(io, var_header, 79)
+    _write_fortran_string_record(io, var_header, max(79, ncodeunits(var_header)))
 
     buf = Vector{T}(undef, min(max(ncells, 1), 8192))
 
-    coord_nbytes = Int32(N * ncells * sizeof(T))
+    coord_nbytes = _checked_int32_nbytes(Int64(N) * Int64(ncells) * Int64(sizeof(T)), "SWMF coordinates")
     write(io, coord_nbytes)
     _write_swmf_binary_coords!(io, T, coords, dims, buf)
     write(io, coord_nbytes)

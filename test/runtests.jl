@@ -396,6 +396,14 @@ end
                     expected_dims = (4,),
                 )
                 @test all(x -> isapprox(x, 1.5; atol = 1.0e-5), bd1.w[:, 1])
+
+                # Validation checks & long multi-variable SWMF header
+                @test_throws ArgumentError write_amrex_swmf_out(swmf1, mf, geom, ["a", "b", "c"])
+                long_vars = ["v$i" => fill(Float64(i), 4) for i in 1:25]
+                p_long = joinpath(dir, "long_hdr.out")
+                write_swmf_out(p_long, (0.5:1.0:3.5,), long_vars; format = :real8)
+                @test isfile(p_long)
+                @test_throws ArgumentError write_amrex_plotfile(plt, [mf], [geom, geom]; ref_ratios = [2, 2])
             end
 
             bufs = [ones(Float64, 4), fill(2.0, 4)]
