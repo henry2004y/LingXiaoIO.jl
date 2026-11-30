@@ -48,15 +48,15 @@ function _resolve_plotfile_ref_ratios(
     )
     return [
         begin
-                r = Int(ref_ratios[l])
-                inferred = _infer_plotfile_ref_ratio(geoms[l], geoms[l + 1])
-                dom_b = AMReX.bounds(AMReX.domain(geoms[l]))
-                (
-                    inferred[1] == 1 && length(dom_b[1]) <= 1 ? 1 : r,
-                    inferred[2] == 1 && length(dom_b[2]) <= 1 ? 1 : r,
-                    inferred[3] == 1 && length(dom_b[3]) <= 1 ? 1 : r,
-                )
-            end for l in 1:(nlev - 1)
+            r = Int(ref_ratios[l])
+            inferred = _infer_plotfile_ref_ratio(geoms[l], geoms[l + 1])
+            dom_b = AMReX.bounds(AMReX.domain(geoms[l]))
+            (
+                inferred[1] == 1 && length(dom_b[1]) <= 1 ? 1 : r,
+                inferred[2] == 1 && length(dom_b[2]) <= 1 ? 1 : r,
+                inferred[3] == 1 && length(dom_b[3]) <= 1 ? 1 : r,
+            )
+        end for l in 1:(nlev - 1)
     ]
 end
 
@@ -274,6 +274,39 @@ function _swmf_axis_range(coords::Vector{Float64}, lo::Union{Nothing, Real}, hi:
     return i1:i2
 end
 
+function _accumulate_amrex_swmf_out!(
+        data::Array{Float64, 4},
+        counts::Array{Float64, 3},
+        mf::AMReX.JlMultiFab,
+        active_dims::Int,
+        nv::Int,
+        ox::Int,
+        oy::Int,
+        oz::Int,
+        j0_dom::Int,
+        k0_dom::Int,
+    )
+    AMReX.each_fab(mf; tiling = false) do _mfi, bx, arr
+        rx, ry, rz = AMReX.bounds(bx)
+        krange = active_dims == 3 ? rz : (k0_dom in rz ? (k0_dom:k0_dom) : (1:0))
+        jrange = active_dims >= 2 ? ry : (j0_dom in ry ? (j0_dom:j0_dom) : (1:0))
+        @inbounds for k in krange
+            kk = active_dims == 3 ? (k + oz) : 1
+            for j in jrange
+                jj = active_dims >= 2 ? (j + oy) : 1
+                for i in rx
+                    ii = i + ox
+                    counts[ii, jj, kk] += 1.0
+                    for n in 1:nv
+                        data[ii, jj, kk, n] += Float64(arr[i, j, k, n])
+                    end
+                end
+            end
+        end
+    end
+    return nothing
+end
+
 function LingXiaoIO.write_amrex_swmf_out(
         filepath::AbstractString,
         mf::AMReX.JlMultiFab,
@@ -323,23 +356,12 @@ function LingXiaoIO.write_amrex_swmf_out(
     counts = zeros(Float64, nx, ny_out, nz_out)
     k0_dom = first(rz_d)
     j0_dom = first(ry_d)
-    AMReX.each_fab(mf; tiling = false) do _mfi, bx, arr
-        rx, ry, rz = AMReX.bounds(bx)
-        krange = active_dims == 3 ? rz : (k0_dom in rz ? (k0_dom:k0_dom) : (1:0))
-        jrange = active_dims >= 2 ? ry : (j0_dom in ry ? (j0_dom:j0_dom) : (1:0))
-        @inbounds for k in krange
-            kk = active_dims == 3 ? (k + oz) : 1
-            for j in jrange
-                jj = active_dims >= 2 ? (j + oy) : 1
-                for i in rx
-                    ii = i + ox
-                    counts[ii, jj, kk] += 1.0
-                    for n in 1:nv
-                        data[ii, jj, kk, n] += Float64(arr[i, j, k, n])
-                    end
-                end
-            end
-        end
+    if AMReX.is_device_accessible(mf)
+        host_mf = AMReX.pinned_multifab(mf; nghost = 0)
+        AMReX.copy_mf_to_host!(host_mf, mf; nghost = 0)
+        _accumulate_amrex_swmf_out!(data, counts, host_mf, active_dims, nv, ox, oy, oz, j0_dom, k0_dom)
+    else
+        _accumulate_amrex_swmf_out!(data, counts, mf, active_dims, nv, ox, oy, oz, j0_dom, k0_dom)
     end
     if AMReX.parallel_nprocs() > 1
         AMReX.parallel_reduce_sum_real_vec!(vec(data))
