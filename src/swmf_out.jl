@@ -370,12 +370,13 @@ function _write_swmf_binary(
         headline::AbstractString,
         params,
         var_header::String,
+        header_width::Int,
     ) where {T, N}
     nparam = length(params)
     nw = length(vars)
     ncells = prod(dims)
 
-    _write_fortran_string_record(io, headline, 79)
+    _write_fortran_string_record(io, headline, header_width)
 
     rec2_bytes = Int32(4 * sizeof(Int32) + sizeof(T))
     write(io, rec2_bytes)
@@ -402,7 +403,7 @@ function _write_swmf_binary(
         write(io, p_nbytes)
     end
 
-    _write_fortran_string_record(io, var_header, max(79, ncodeunits(var_header)))
+    _write_fortran_string_record(io, var_header, max(header_width, ncodeunits(var_header)))
 
     buf = Vector{T}(undef, min(max(ncells, 1), 8192))
 
@@ -427,10 +428,12 @@ end
         headline::AbstractString = "LingXiaoIO output",
         params::AbstractVector{<:Pair{<:AbstractString, <:Real}} = Pair{String, Float64}[],
         format::Symbol = :ascii,
+        header_width::Integer = 79,
     )
 
 Write a 1D, 2D, or 3D SWMF/BATSRUS `.out` snapshot readable by `Batsrus.jl`.
-Supported `format` values are `:ascii`, `:real4`, and `:real8`.
+Supported `format` values are `:ascii`, `:real4`, and `:real8`. `header_width` controls the
+fixed Fortran record width for binary headlines and minimum variable-header width.
 """
 function write_swmf_out(
         filepath::AbstractString,
@@ -441,8 +444,10 @@ function write_swmf_out(
         headline::AbstractString = "LingXiaoIO output",
         params::AbstractVector{<:Pair{<:AbstractString, <:Real}} = Pair{String, Float64}[],
         format::Symbol = :ascii,
+        header_width::Integer = 79,
     ) where {N}
     1 <= N <= 3 || throw(ArgumentError("coords must have length 1, 2, or 3 (got $N)"))
+    header_width >= 1 || throw(ArgumentError("header_width must be positive (got $header_width)"))
     nw = length(vars)
     nw >= 1 || throw(ArgumentError("vars must contain at least one variable"))
     dims = ntuple(d -> length(coords[d]), Val(N))
@@ -454,6 +459,7 @@ function write_swmf_out(
     (format === :ascii || format === :real4 || format === :real8) ||
         throw(ArgumentError("Unsupported SWMF format :$format (expected :ascii, :real4, or :real8)"))
 
+    hw = Int(header_width)
     var_header = _build_var_header(N, vars, params)
     fp = String(filepath)
     mkpath(dirname(abspath(fp)))
@@ -461,9 +467,9 @@ function write_swmf_out(
         if format === :ascii
             _write_swmf_ascii(io, coords, vars, dims, step, time, headline, params, var_header)
         elseif format === :real4
-            _write_swmf_binary(io, Float32, coords, vars, dims, step, time, headline, params, var_header)
+            _write_swmf_binary(io, Float32, coords, vars, dims, step, time, headline, params, var_header, hw)
         else
-            _write_swmf_binary(io, Float64, coords, vars, dims, step, time, headline, params, var_header)
+            _write_swmf_binary(io, Float64, coords, vars, dims, step, time, headline, params, var_header, hw)
         end
     end
     return fp

@@ -143,6 +143,47 @@ end
         _alloc_should_trigger(sched_alloc, 1, 0.1)
         @test _alloc_should_trigger(sched_alloc, 3, 0.2) == 0
 
+        # Extended EventSchedule fields (t_start/t_end, disabled dn/dt, metadata, next_event_time)
+        sched_win = EventSchedule(; dn = 2, dt = 0.5, t_start = 1.0, t_end = 2.0)
+        @test !should_trigger!(sched_win, 0, 0.5)
+        @test sched_win.count == 0
+        @test @inferred(next_event_time(sched_win, 0.5)) ≈ 1.0
+        @test should_trigger!(sched_win, 1, 1.0)
+        @test sched_win.count == 1 && sched_win.last_step == 1 && sched_win.last_time == 1.0
+        @test next_event_time(sched_win) ≈ 1.5
+        @test !should_trigger!(sched_win, 4, 2.5)
+        @test should_trigger!(sched_win, 4, 2.5; force = true)
+        @test next_event_time(EventSchedule(; dn = -1, dt = -1.0)) == Inf
+        sched_pic = EventSchedule(; dn = 5, dt = 0.25)
+        @test should_trigger!(sched_pic, 0, 0.0)
+        @test !should_trigger!(sched_pic, 1, 0.05)
+        @test should_trigger!(sched_pic, 2, 0.25)
+        @test !should_trigger!(sched_pic, 3, 0.3)
+        @test should_trigger!(sched_pic, 5, 0.35)
+        @test sched_pic.count == 3
+        @test next_event_time(sched_pic) ≈ 0.5 atol = 1.0e-12
+
+        # LogWriter + SimulationController + process_outputs!
+        mktempdir() do logdir
+            lpath = joinpath(logdir, "diag.log")
+            lw = LogWriter(
+                lpath,
+                s -> (; step = s.step, time = s.time, energy = 2.5 * s.step + 1.0);
+                schedule = EventSchedule(; dn = 2),
+            )
+            ctrl = SimulationController(lw, SummaryCallback(s -> nothing; schedule = EventSchedule(; dn = 3)))
+            @test @inferred(initialize_callbacks!(ctrl, DummySimIO(0, 0.0, nothing, nothing))) === nothing
+            @test @inferred(process_outputs!(ctrl, DummySimIO(0, 0.0, nothing, nothing))) === nothing
+            @test @inferred(process_outputs!(ctrl, DummySimIO(1, 0.5, nothing, nothing))) === nothing
+            @test @inferred(process_outputs!(ctrl, DummySimIO(2, 1.0, nothing, nothing))) === nothing
+            @test @inferred(finalize_callbacks!(ctrl, DummySimIO(2, 1.0, nothing, nothing))) === nothing
+            lines = readlines(lpath)
+            @test length(lines) == 3
+            @test lines[1] == "step time energy"
+            @test startswith(lines[2], "0 0.0000000000e+00")
+            @test startswith(lines[3], "2 1.0000000000e+00")
+        end
+
         hits = Symbol[]
         cs = CallbackSet(
             SummaryCallback(s -> push!(hits, :summary); schedule = EventSchedule(; dn = 2)),
@@ -339,6 +380,35 @@ end
             vtr_path = only(filter(f -> endswith(f, ".vtr"), outfiles))
             vtk = @inferred read_vtk_rectilinear(vtr_path)
             @test vtk isa ReadVTK.VTKFile
+
+            # Parallel VTK piece + ParaView collection (.pvd)
+            pvtr_files = write_pvtr_rectilinear(
+                joinpath(dir, "par_grid2d"),
+                (xs, ys),
+                ["rho" => field];
+                part = 1,
+                extents = [(1:4, 1:3)],
+                ismain = true,
+                time = 2.0,
+            )
+            @test any(f -> endswith(f, ".pvtr"), pvtr_files)
+            pvd_path = joinpath(dir, "series")
+            LingXiaoIO.paraview_collection(pvd_path) do pvd
+                vtk_h = WriteVTK.vtk_grid(joinpath(dir, "t0"), xs, ys)
+                vtk_h["rho"] = field
+                pvd[0.5] = vtk_h
+            end
+            @test isfile(pvd_path * ".pvd")
+
+            # Custom SWMF binary header_width = 500
+            p_500 = joinpath(dir, "swmf_500.out")
+            write_swmf_out(p_500, (xs,), ["rho" => [1.0, 2.0, 3.0, 4.0]]; headline = "wide header", format = :real4, header_width = 500)
+            open(p_500, "r") do io
+                @test read(io, Int32) == Int32(500)
+                hdr = String(read(io, 500))
+                @test startswith(hdr, "wide header")
+                @test read(io, Int32) == Int32(500)
+            end
         end
     end
 
@@ -404,6 +474,75 @@ end
                 write_swmf_out(p_long, (0.5:1.0:3.5,), long_vars; format = :real8)
                 @test isfile(p_long)
                 @test_throws ArgumentError write_amrex_plotfile(plt, [mf], [geom, geom]; ref_ratios = [2, 2])
+
+                # Sliced SWMF .out + nodal MultiFab SWMF .out
+                swmf_slice = joinpath(dir, "amrex_slice.out")
+                @inferred write_amrex_swmf_out(
+                    swmf_slice, mf, geom, ["rho", "p"];
+                    step = 3, time = 0.25, active_dims = 2, format = :real4,
+                    params = ["gamma" => 5 / 3], plot_min = (1.0, 1.0, 0.0), plot_max = (3.0, 3.0, 2.0),
+                    header_width = 500,
+                )
+                bd_sl = verify_batsrus_out(
+                    swmf_slice;
+                    expected_ndim = 2,
+                    expected_it = 3,
+                    expected_time = 0.25,
+                    expected_wnames = ["rho", "p"],
+                    expected_dims = (2, 2),
+                )
+                @test Array(bd_sl.x[:, 1, 1]) ≈ [1.5, 2.5]
+
+                ba_node = AMReX.nodal_box_array(ba; dirs = (true, true, true))
+                mf_node = AMReX.MultiFab(ba_node, dm, 1, 0)
+                AMReX.set_val!(mf_node, 3.25)
+                swmf_node = joinpath(dir, "amrex_node.out")
+                @inferred write_amrex_swmf_out(swmf_node, mf_node, geom, ["phi"]; step = 1, time = 0.5, active_dims = 2, format = :real8)
+                _verify_swmf_real8(
+                    swmf_node;
+                    expected_ndim = 2,
+                    expected_it = 1,
+                    expected_time = 0.5,
+                    expected_dims = (5, 5),
+                    expected_coords = (0.0:1.0:4.0, 0.0:1.0:4.0),
+                    expected_vars = [fill(3.25, 5, 5)],
+                )
+
+                # AMR hierarchy save/restore + VisMF level helpers
+                amr = AMReX.AmrCore(rb, (4, 4, 2); max_level = 1, blocking_factor = (2, 2, 2), max_grid_size = (2, 2, 2))
+                AMReX.on_error_est!(amr) do _lev, tags, _t
+                    AMReX.each_fab(tags) do _, bx, tarr
+                        rx, ry, rz = AMReX.bounds(bx)
+                        for k in rz, j in ry, i in rx
+                            if i <= 1 && j <= 1
+                                tarr[i, j, k, 1] = Int8(AMReX.TagSet)
+                            end
+                        end
+                    end
+                end
+                AMReX.init_from_scratch!(amr, 0.0)
+                nlev = Int(AMReX.finest_level(amr)) + 1
+                mfs_src = [AMReX.MultiFab(AMReX.box_array(amr, Int32(l)), AMReX.dist_map(amr, Int32(l)), 2, 0) for l in 0:(nlev - 1)]
+                for (l, lmf) in enumerate(mfs_src)
+                    AMReX.set_val!(lmf, Float64(10 * l))
+                end
+                chk_amr = joinpath(dir, "amr_chk")
+                @test isfile(save_amr_hierarchy(chk_amr, amr))
+                write_level_mfs!(chk_amr, mfs_src, "state")
+
+                amr2 = AMReX.AmrCore(rb, (4, 4, 2); max_level = 1, blocking_factor = (2, 2, 2), max_grid_size = (2, 2, 2))
+                @test restore_amr_hierarchy!(amr2, chk_amr) == nlev
+                mfs_dst = [AMReX.MultiFab(AMReX.box_array(amr2, Int32(l)), AMReX.dist_map(amr2, Int32(l)), 2, 0) for l in 0:(nlev - 1)]
+                read_level_mfs!(mfs_dst, chk_amr, "state")
+                for l in 1:nlev
+                    @test AMReX.min_val(mfs_dst[l], Int32(0), Int32(0)) ≈ Float64(10 * l)
+                    @test AMReX.max_val(mfs_dst[l], Int32(0), Int32(0)) ≈ Float64(10 * l)
+                end
+
+                # HDF5 plotfile extension wrapper
+                plt_h5 = joinpath(dir, "plt_h5")
+                write_amrex_plotfile_hdf5(plt_h5, mf, geom; varnames = ["rho", "p"], time = 0.25, step = 3)
+                @test isfile(plt_h5 * ".h5") || isdir(plt_h5) || isfile(plt_h5)
             end
 
             bufs = [ones(Float64, 4), fill(2.0, 4)]
