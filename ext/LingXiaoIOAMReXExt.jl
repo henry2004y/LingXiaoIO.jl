@@ -356,7 +356,7 @@ function LingXiaoIO.write_amrex_swmf_out(
     counts = zeros(Float64, nx, ny_out, nz_out)
     k0_dom = first(rz_d)
     j0_dom = first(ry_d)
-    if AMReX.is_device_accessible(mf)
+    if !AMReX.is_host_accessible(mf)
         host_mf = AMReX.pinned_multifab(mf; nghost = 0)
         AMReX.copy_mf_to_host!(host_mf, mf; nghost = 0)
         _accumulate_amrex_swmf_out!(data, counts, host_mf, active_dims, nv, ox, oy, oz, j0_dom, k0_dom)
