@@ -381,6 +381,13 @@ end
             vtk = @inferred read_vtk_rectilinear(vtr_path)
             @test vtk isa ReadVTK.VTKFile
 
+            vec_files = write_vtk_rectilinear(
+                joinpath(dir, "grid2d_vec"),
+                (xs, ys),
+                Pair{String, Any}["B" => (field, field, field), "step" => 5.0];
+            )
+            @test any(f -> endswith(f, ".vtr"), vec_files)
+
             # Parallel VTK piece + ParaView collection (.pvd)
             pvtr_files = write_pvtr_rectilinear(
                 joinpath(dir, "par_grid2d"),

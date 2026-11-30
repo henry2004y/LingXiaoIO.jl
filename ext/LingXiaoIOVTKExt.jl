@@ -16,7 +16,7 @@ end
 function LingXiaoIO.write_vtk_rectilinear(
         prefix::AbstractString,
         coords::Tuple{Vararg{AbstractVector}},
-        fields::AbstractVector{<:Pair{<:AbstractString, <:AbstractArray}};
+        fields::AbstractVector{<:Pair{<:AbstractString}};
         time::Union{Nothing, Real} = nothing,
     )
     p = String(prefix)
@@ -30,7 +30,7 @@ end
 function LingXiaoIO.write_pvtr_rectilinear(
         prefix::AbstractString,
         coords::Tuple{Vararg{AbstractVector}},
-        fields::AbstractVector{<:Pair{<:AbstractString, <:AbstractArray}};
+        fields::AbstractVector{<:Pair{<:AbstractString}};
         part::Integer,
         extents,
         ismain::Bool = (part == 1),
